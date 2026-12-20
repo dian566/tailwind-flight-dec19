@@ -208,6 +208,40 @@ function drawTerrain(){
     const x=W/2 + (Math.sin(z*7+1.2)*0.45 - plane.x*0.3)*W*0.5*(1.1-z);
     i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
   ctx.stroke();
+  // v2 terrain variety: a sunset lake on the left, a lit village on the
+  // right, and tree clusters so the valley floor stops reading as flat.
+  const lakeX = W*0.20 - plane.x*W*0.05, lakeY = H*0.80;
+  const lg = ctx.createRadialGradient(lakeX,lakeY,6,lakeX,lakeY,W*0.17);
+  lg.addColorStop(0,'rgba(255,190,110,0.95)'); lg.addColorStop(0.45,'rgba(90,170,220,0.9)');
+  lg.addColorStop(1,'rgba(40,100,170,0.85)');
+  ctx.fillStyle=lg; ctx.beginPath(); ctx.ellipse(lakeX,lakeY,W*0.165,H*0.075,-0.06,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(255,240,200,0.8)'; ctx.lineWidth=2;
+  for (let i=0;i<6;i++){ const yy=lakeY-H*0.045+i*H*0.017, ww=W*(0.05+0.016*Math.sin(i*2.3));
+    ctx.beginPath(); ctx.moveTo(lakeX-ww,yy); ctx.lineTo(lakeX+ww,yy); ctx.stroke(); }
+  const townX = W*0.80 - plane.x*W*0.05, townY = H*0.78;
+  for (let i=0;i<26;i++){
+    const bx = townX + ((i*53)%170-85)*(W/1280), by = townY + ((i*37)%64-20)*(H/720);
+    const bw = (10+(i*29)%16)*(W/1280), bh = (12+(i*41)%30)*(H/720);
+    ctx.fillStyle = i%3 ? '#3a2c4e' : '#4e3550'; ctx.fillRect(bx,by-bh,bw,bh);
+    ctx.fillStyle = '#2a1e3e'; ctx.beginPath();
+    ctx.moveTo(bx-2,by-bh); ctx.lineTo(bx+bw/2,by-bh-7*(H/720)); ctx.lineTo(bx+bw+2,by-bh); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd76a'; ctx.shadowColor='#ffd76a'; ctx.shadowBlur=6;
+    for (let wy=by-bh+5; wy<by-4; wy+=8*(H/720))
+      for (let wx=bx+3; wx<bx+bw-3; wx+=7*(W/1280))
+        if (((wx*7+wy*13)|0)%3) ctx.fillRect(wx,wy,3,4);
+    ctx.shadowBlur=0;
+  }
+  ctx.fillStyle='#ffe9a8'; ctx.font='800 '+Math.round(H*0.02)+'px system-ui'; ctx.textAlign='center';
+  ctx.fillText('✉ VALLEY POST TOWN', townX, townY+H*0.085);
+  for (let i=0;i<90;i++){
+    const z=((i*61)%100)/100, y=lerp(H*0.995,horizon+6,Math.pow(z,1.7));
+    const x=W/2 + ((((i*173)%200)/100-1) - plane.x*0.3)*W*0.52*(1.12-z);
+    if (Math.abs(x-W/2) < W*0.10*(1.1-z)) continue; // keep the strip clear
+    const ts=lerp(H*0.045,H*0.008,z);
+    ctx.fillStyle= i%4 ? '#1f4626' : '#2c5c30';
+    ctx.beginPath(); ctx.moveTo(x,y-ts); ctx.lineTo(x-ts*0.42,y); ctx.lineTo(x+ts*0.42,y); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x,y-ts*1.35); ctx.lineTo(x-ts*0.3,y-ts*0.45); ctx.lineTo(x+ts*0.3,y-ts*0.45); ctx.closePath(); ctx.fill();
+  }
   const rw = mode==='land' ? 0.30 : 0.13, rx = W/2 - plane.x*W*0.10;
   ctx.fillStyle='#33363d';
   ctx.beginPath();
@@ -248,8 +282,19 @@ function drawRings(){
     ctx.beginPath(); ctx.arc(p.x,p.y,rad*0.9,0,7); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
     if (next){
+      // v2: dashed guide line from the plane's nose to the ring centre,
+      // so the goal reads instantly in the first screenshot.
+      const noseX = W/2+plane.x*W*0.20, noseY = H*0.56+(plane.y-0.42)*H*0.42;
+      ctx.save(); ctx.strokeStyle='rgba(255,243,196,0.85)'; ctx.lineWidth=3;
+      ctx.setLineDash([10,9]); ctx.lineDashOffset=-tGlobal*70;
+      ctx.beginPath(); ctx.moveTo(noseX,noseY-30*(H/720)); ctx.lineTo(p.x,p.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle='#fff3c4';
+      ctx.beginPath(); ctx.arc(p.x,p.y,6,0,7); ctx.fill(); ctx.restore();
       ctx.fillStyle='#fff3c4'; ctx.font='900 '+Math.round(Math.max(15,H*0.03))+'px system-ui'; ctx.textAlign='center';
-      ctx.fillText('RING '+(plane.rings+1)+' — WIND FLIPS HERE', p.x, Math.max(p.y-rad+36, H*0.30));
+      ctx.lineWidth=5; ctx.strokeStyle='rgba(20,8,40,0.75)';
+      const labelY = Math.max(p.y-rad+64, H*0.30);
+      ctx.strokeText('RING '+(plane.rings+1)+' — WIND FLIPS HERE', p.x, labelY);
+      ctx.fillText('RING '+(plane.rings+1)+' — WIND FLIPS HERE', p.x, labelY);
       const dir=plane.wind;
       ctx.strokeStyle='#7ae2ff'; ctx.lineWidth=5; ctx.beginPath();
       ctx.moveTo(p.x-dir*rad*0.55,p.y); ctx.lineTo(p.x+dir*rad*0.55,p.y); ctx.stroke();
@@ -268,7 +313,15 @@ function drawWindStreaks(){
 }
 function drawPlane(){
   const p=plane, cx=W/2+p.x*W*0.20, cy=H*0.56+(p.y-0.42)*H*0.42+Math.sin(tGlobal*7)*3;
-  const s=H/720;
+  const s=H/720*1.14;
+  // v2: soft ground shadow (offset downwind) so the plane sits in the
+  // scene instead of floating flat over the valley.
+  ctx.save(); ctx.fillStyle='rgba(8,20,14,0.38)';
+  ctx.beginPath();
+  ctx.ellipse(cx+p.wind*46*s, H*0.895, 300*s, 26*s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle='rgba(8,20,14,0.30)';
+  ctx.beginPath(); ctx.ellipse(cx+p.wind*46*s, H*0.895, 120*s, 40*s, 0, 0, 7); ctx.fill();
+  ctx.restore();
   ctx.save(); ctx.translate(cx,cy); ctx.rotate(p.roll*0.55); ctx.scale(s,s*(1+p.pitch*0.25));
   ctx.fillStyle='rgba(255,190,90,0.25)';
   ctx.beginPath(); ctx.ellipse(0,54,190,26,0,0,7); ctx.fill();
@@ -287,17 +340,30 @@ function drawPlane(){
   const wg=ctx.createLinearGradient(-330,0,330,0);
   wg.addColorStop(0,'#b83024'); wg.addColorStop(0.5,'#e8e2d2'); wg.addColorStop(1,'#b83024');
   ctx.fillStyle=wg;
+  // v2 swept wings: tips raked back and drooped, with a shaded underside
   ctx.beginPath();
-  ctx.moveTo(-338,34); ctx.lineTo(-70,26); ctx.lineTo(70,26); ctx.lineTo(338,34);
-  ctx.lineTo(306,64); ctx.lineTo(60,58); ctx.lineTo(-60,58); ctx.lineTo(-306,64);
+  ctx.moveTo(-352,58); ctx.quadraticCurveTo(-210,30,-70,24); ctx.lineTo(70,24);
+  ctx.quadraticCurveTo(210,30,352,58);
+  ctx.lineTo(322,86); ctx.quadraticCurveTo(190,62,60,56); ctx.lineTo(-60,56);
+  ctx.quadraticCurveTo(-190,62,-322,86);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle='rgba(60,20,20,0.45)'; ctx.lineWidth=3; ctx.stroke();
+  ctx.strokeStyle='rgba(90,50,30,0.35)'; ctx.lineWidth=2;
+  for (const sx of [-1,1]) for (let i=1;i<=3;i++){
+    ctx.beginPath(); ctx.moveTo(sx*(70+i*62),26+i*3);
+    ctx.quadraticCurveTo(sx*(120+i*62),44+i*4,sx*(96+i*64),60+i*5); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.moveTo(-352,58); ctx.quadraticCurveTo(-210,30,-70,24);
+  ctx.lineTo(70,24); ctx.quadraticCurveTo(210,30,352,58); ctx.lineTo(344,66);
+  ctx.quadraticCurveTo(200,40,0,34); ctx.quadraticCurveTo(-200,40,-344,66);
+  ctx.closePath(); ctx.fill();
   for (const sx of [-1,1]){
     ctx.fillStyle='#ffd23c'; ctx.beginPath(); ctx.arc(sx*238,48,24,0,7); ctx.fill();
     ctx.fillStyle='#c93b2e'; ctx.beginPath(); ctx.arc(sx*238,48,14,0,7); ctx.fill();
     ctx.fillStyle='#fff'; ctx.font='900 17px system-ui'; ctx.textAlign='center'; ctx.fillText('✉',sx*238,54);
     ctx.fillStyle= sx<0?'#ff4444':'#44ff88'; ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=18;
-    ctx.beginPath(); ctx.arc(sx*332,42,8,0,7); ctx.fill(); ctx.shadowBlur=0;
+    ctx.beginPath(); ctx.arc(sx*348,60,8,0,7); ctx.fill(); ctx.shadowBlur=0;
   }
   const fg=ctx.createLinearGradient(0,-46,0,66);
   fg.addColorStop(0,'#f4eedd'); fg.addColorStop(0.55,'#d8cdb2'); fg.addColorStop(1,'#9a8a68');

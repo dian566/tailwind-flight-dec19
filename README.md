@@ -33,6 +33,10 @@ target ring and the runway ahead, and altitude / speed / heading / fuel /
 wind on the HUD. Sound is synthesized WebAudio (engine, ring chime, wind
 flip, landing fanfare) — no audio assets.
 
+V2 polish: swept shaded wings with a ground shadow, a dashed guide line
+from the nose to the next ring, and a valley floor with a sunset lake, a
+lit post town, and pine clusters under the flight path.
+
 ## Hand in
 
 `node main.ts` (Node 22) copies `game/` and `screenshots/` to `/output`
